@@ -7,57 +7,75 @@
 
     <title>Our Lessons</title>
 
+    <!-- Bootstrap 5 (CSS only): grid, cards, buttons and form styling -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome 4.7: the icons (cart, trash, tag...) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 
     <style>
-        body { background: #f3f0fa; }
+        body {
+            background: #f3f0fa;
+        }
 
-    .app-header {
-        background: linear-gradient(90deg, #2b1650, #5b2a9d);
-    }
+        .app-header {
+            background: linear-gradient(90deg, #2b1650, #5b2a9d);
+        }
 
-    .lesson { transition: transform 0.15s; }
-    .lesson:hover { transform: translateY(-4px); }
+        /* small lift when the mouse is over a lesson card */
+        .lesson {
+            transition: transform 0.15s;
+        }
 
-    /* same box for every banner, no cropping of the title text */
-    .lesson .card-img-top {
-        aspect-ratio: 16 / 9;
-        object-fit: contain;
-        background: #2b1650;
-    }
+        .lesson:hover {
+            transform: translateY(-4px);
+        }
+
+        /* same box for every banner, no cropping of the title text */
+        .lesson .card-img-top {
+            aspect-ratio: 16 / 9;
+            object-fit: contain;
+            background: #2b1650;
+        }
     </style>
 
+    <!-- Vue 3 (the only JavaScript framework used) -->
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-
 
 </head>
 
- 
+
 <body>
- 
+
     <!-- The Vue app mounts on this element -->
     <div id="app">
- 
+
+        <!-- Header: title and the cart button.
+             The button is disabled until at least one lesson is in the cart,
+             and it switches between the lessons page and the cart page. -->
         <header class="app-header py-3 mb-4">
             <div class="container d-flex justify-content-between align-items-center">
                 <h1 class="h3 m-0 text-white"><i class="fa fa-graduation-cap"></i> Our Lessons</h1>
-                <button class="btn btn-warning" @click="displayCart = !displayCart" :disabled="!displayCart && cart.length === 0">
+                <button class="btn btn-warning" @click="displayCart = !displayCart"
+                    :disabled="!displayCart && cart.length === 0">
                     <i class="fa fa-shopping-cart"></i>
                     {{ displayCart ? 'Back to Lessons' : 'Cart (' + cartCount + ')' }}
                 </button>
             </div>
         </header>
- 
-        <main>
- 
-            <!-- LESSONS PAGE -->
-             <section v-if="!displayCart">
-                 <h2 class="h4 mb-3">Available Lessons</h2>
-                 
-                 <div v-if="orderMessage" class="alert alert-success">{{ orderMessage }}</div>
-                <div v-if="loadError" class="alert alert-danger">{{ loadError }}</div>
 
+        <main>
+
+            <!-- Messages are outside both pages, so they show on the lessons page AND the cart page.
+                 Green after a successful order, red if the order or the lessons failed. -->
+            <div v-if="orderMessage" class="alert" :class="orderFailed ? 'alert-danger' : 'alert-success'">{{
+                orderMessage }}</div>
+            <div v-if="loadError" class="alert alert-danger">{{ loadError }}</div>
+
+            <!-- LESSONS PAGE (shown while displayCart is false) -->
+            <section v-if="!displayCart">
+                <h2 class="h4 mb-3">Available Lessons</h2>
+
+                <!-- Controls: sort attribute, search box, teacher filter, sort direction -->
                 <div class="row g-3 mb-4 align-items-end">
                     <div class="col-6 col-md-2 order-1">
                         <label class="form-label">Sort by</label>
@@ -68,13 +86,15 @@
                             <option value="availability">Spaces</option>
                         </select>
                     </div>
-                
+
+                    <!-- each key press calls search(), which asks the back-end /search route -->
                     <div class="col-12 col-md-4 order-4 order-md-2">
                         <label class="form-label">Search</label>
                         <input class="form-control" v-model="searchText" @input="search"
                             placeholder="Search by subject, location, price or spaces...">
                     </div>
-                
+
+                    <!-- choosing a teacher calls filterByTeacher(), which asks the back-end -->
                     <div class="col-12 col-md-3 order-3 order-md-3">
                         <label class="form-label">Teacher</label>
                         <select class="form-select" v-model="selectedTeacher" @change="filterByTeacher">
@@ -84,7 +104,7 @@
                             </option>
                         </select>
                     </div>
-                
+
                     <div class="col-6 col-md-3 order-2 order-md-4">
                         <label class="form-label">Order</label>
                         <select class="form-select" v-model="isAscending">
@@ -94,37 +114,46 @@
                     </div>
                 </div>
 
-
+                <!-- shown when a search or teacher filter matches no lesson -->
                 <p v-if="(searchIds || teacherLessonIds) && sortedLessons.length === 0" class="text-muted">
                     No lessons match your search or filter.
                 </p>
 
+                <!-- One card per lesson. v-for loops over sortedLessons, which is the
+                     lesson list after the search, teacher filter and sort are applied. -->
                 <div class="row g-4">
                     <div class="col-12 col-md-6 col-lg-4" v-for="lesson in sortedLessons" :key="lesson.Id">
                         <div class="card h-100 shadow-sm lesson">
+                            <!-- the image is served by the back-end static file middleware -->
                             <img :src="apiUrl + '/images/' + lesson.image" class="card-img-top" :alt="lesson.subject">
                             <div class="card-body">
                                 <h3 class="card-title h5">{{ lesson.subject }}</h3>
                                 <p class="mb-1 text-muted">ID: {{ lesson.Id }}</p>
                                 <p class="mb-1"><i class="fa fa-map-marker"></i> {{ lesson.location }}</p>
                                 <p class="mb-1"><i class="fa fa-tag"></i> £{{ lesson.price }}</p>
-                                <p class="mb-0" :class="lesson.availability > 0 ? 'text-success' : 'text-danger fw-bold'"> {{ lesson.availability > 0 ? lesson.availability + ' spaces left' : 'Fully booked' }}</p>
+                                <p class="mb-0"
+                                    :class="lesson.availability > 0 ? 'text-success' : 'text-danger fw-bold'"> {{
+                                    lesson.availability > 0 ? lesson.availability + ' spaces left' : 'Fully booked' }}
+                                </p>
                             </div>
+                            <!-- always visible, but disabled when no spaces are left -->
                             <div class="card-footer bg-white border-0 pb-3">
-                                <button class="btn btn-primary w-100" @click="addToCart(lesson)" :disabled="lesson.availability === 0">
+                                <button class="btn btn-primary w-100" @click="addToCart(lesson)"
+                                    :disabled="lesson.availability === 0">
                                     <i class="fa fa-cart-plus"></i> Add to Cart
                                 </button>
                             </div>
                         </div>
                     </div>
                 </div>
-             </section>
-             
- 
-            <!-- CART PAGE -->
+            </section>
+
+
+            <!-- CART PAGE (shown while displayCart is true) -->
             <section v-else>
                 <h2 class="h4 mb-3">Your Cart</h2>
-            
+
+                <!-- One table row per lesson in the cart -->
                 <div class="table-responsive">
                     <table class="table align-middle">
                         <thead>
@@ -144,18 +173,21 @@
                                 </td>
                                 <td>£{{ item.price }}</td>
                                 <td>
+                                    <!-- minus: gives one space back; plus: takes one more space -->
                                     <button class="btn btn-sm btn-outline-secondary" @click="removeOne(item)"
                                         aria-label="Remove one">
                                         <i class="fa fa-minus"></i>
                                     </button>
                                     <span class="mx-2">{{ item.quantity }}</span>
-                                    <button class="btn btn-sm btn-outline-secondary" @click="addToCart(findLesson(item.Id))"
+                                    <button class="btn btn-sm btn-outline-secondary"
+                                        @click="addToCart(findLesson(item.Id))"
                                         :disabled="findLesson(item.Id).availability === 0" aria-label="Add one">
                                         <i class="fa fa-plus"></i>
                                     </button>
                                 </td>
                                 <td>£{{ item.price * item.quantity }}</td>
                                 <td>
+                                    <!-- removes the whole lesson and gives all its spaces back -->
                                     <button class="btn btn-sm btn-outline-danger" @click="removeFromCart(item)">
                                         <i class="fa fa-trash"></i> Remove
                                     </button>
@@ -164,7 +196,10 @@
                         </tbody>
                     </table>
                 </div>
-            
+
+                <!-- Checkout is part of the cart page.
+                     The inputs are two-way bound with v-model. The red/green outline comes from
+                     the validName / validPhone checks, and the button stays disabled until both pass. -->
                 <div class="card p-3 mt-4">
                     <h3 class="h5">Checkout</h3>
                     <p class="fw-bold">Total: £{{ cartTotal }}</p>
@@ -185,43 +220,49 @@
                     </button>
                 </div>
             </section>
- 
+
         </main>
     </div>
- 
- 
+
+
     <script>
         const { createApp } = Vue
- 
+
         createApp({
+            // data(): all the values the page needs. Vue updates the page when they change.
             data() {
                 return {
-                    apiUrl: 'https://backend-m01010322.onrender.com',
-                    lessons: [],
-                    sortBy: 'subject',
-                    isAscending: true,
-                    displayCart: false,
-                    cart: [],
-                    name: '',
+                    apiUrl: 'https://backend-m01010322.onrender.com',  // address of the back-end on Render
+                    lessons: [],            // all lessons, loaded from the back-end
+                    sortBy: 'subject',      // attribute used for sorting
+                    isAscending: true,      // sort direction
+                    displayCart: false,     // false = lessons page, true = cart page
+                    cart: [],               // items in the cart: { Id, subject, location, price, quantity }
+                    name: '',               // checkout form
                     phone: '',
-                    orderMessage: '',
-                    loadError: '',
-                    searchText: '',
-                    searchIds: null,
-                    teachers: [],
-                    selectedTeacher: '',
-                    teacherLessonIds: null,
+                    orderMessage: '',       // message shown after checkout
+                    orderFailed: false,     // true if the order failed (red message)
+                    loadError: '',          // message shown if the lessons can't be loaded
+                    searchText: '',         // what the user typed in the search box
+                    searchIds: null,        // Ids returned by /search (null = no search active)
+                    teachers: [],           // teachers for the dropdown
+                    selectedTeacher: '',    // teacher chosen in the dropdown ('' = all)
+                    teacherLessonIds: null  // Ids of that teacher's lessons (null = no filter)
                 }
             },
- 
+
+            // computed: values calculated from data. They update automatically.
             computed: {
+                // total number of spaces in the cart
                 cartCount() {
                     return this.cart.reduce((sum, item) => sum + item.quantity, 0)
                 },
+                // total price of the cart
                 cartTotal() {
                     return this.cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
                 },
-               sortedLessons() {
+                // lessons after the search and teacher filters, then sorted
+                sortedLessons() {
                     const key = this.sortBy
                     const dir = this.isAscending ? 1 : -1
                     let base = this.lessons
@@ -231,57 +272,64 @@
                     if (this.teacherLessonIds) {
                         base = base.filter(l => this.teacherLessonIds.includes(l.Id))
                     }
+                    // slice() copies the array so the original order is not changed
                     return base.slice().sort((a, b) => {
                         if (typeof a[key] === 'string') {
-                            return a[key].localeCompare(b[key]) * dir
+                            return a[key].localeCompare(b[key]) * dir   // text: A to Z
                         }
-                        return (a[key] - b[key]) * dir
+                        return (a[key] - b[key]) * dir                  // numbers: low to high
                     })
                 },
+                // name must be letters (and spaces) only
                 validName() {
                     return /^[a-zA-Z\s]+$/.test(this.name.trim())
                 },
+                // phone must be digits only
                 validPhone() {
                     return /^[0-9]+$/.test(this.phone)
                 },
+                // the checkout button is enabled only when both are valid
                 canCheckout() {
                     return this.validName && this.validPhone
                 }
             },
 
+            // created(): runs once when the app starts. Loads the data from the back-end.
             created() {
                 this.fetchData();
                 this.fetchTeachers();
             },
-            
 
-
- 
             methods: {
+                // GET /lessons: loads all the lessons from the back-end
                 async fetchData() {
                     try {
                         const response = await fetch(this.apiUrl + '/lessons');
                         if (!response.ok) {
                             throw new Error(`HTTP error! status: ${response.status}`);
                         }
-                        
+
                         const data = await response.json();
-                        console.log("Lessons received:", data);
-                        
+
                         if (!Array.isArray(data)) {
                             throw new Error("The backend response is not an array.");
                         }
-                        
+
                         this.lessons = data;
-                    
+
                     } catch (error) {
                         console.error("Failed to fetch lessons:", error);
+                        // the free Render server can take a minute to wake up
                         this.loadError = 'Could not load lessons. The server may be waking up, please wait a moment and refresh.';
                     }
                 },
+
+                // finds a lesson by its Id
                 findLesson(id) {
                     return this.lessons.find(l => l.Id === id)
                 },
+
+                // PUT /lessons/:Id: saves the lesson's new availability in the database
                 async updateLesson(lesson) {
                     const updateBody = { availability: lesson.availability };
                     const url = this.apiUrl + '/lessons/' + lesson.Id;
@@ -295,12 +343,13 @@
                         throw new Error('PUT failed for ' + lesson.Id + ': ' + response.status);
                     }
                 },
- 
+
+                // adds one space of a lesson to the cart and takes one away from the lesson
                 addToCart(lesson) {
                     if (lesson.availability <= 0) return
- 
+
                     const existing = this.cart.find(item => item.Id === lesson.Id)
- 
+
                     if (existing) {
                         existing.quantity++
                     } else {
@@ -312,35 +361,38 @@
                             quantity: 1
                         })
                     }
- 
+
                     lesson.availability--
                 },
- 
+
                 // remove a single space from the cart and give it back to the lesson
                 removeOne(item) {
                     this.findLesson(item.Id).availability++
                     item.quantity--
- 
+
                     if (item.quantity === 0) {
                         this.cart = this.cart.filter(c => c.Id !== item.Id)
                     }
                     this.closeCartIfEmpty()
                 },
- 
+
                 // remove the whole lesson from the cart
                 removeFromCart(item) {
                     this.findLesson(item.Id).availability += item.quantity
                     this.cart = this.cart.filter(c => c.Id !== item.Id)
                     this.closeCartIfEmpty()
                 },
- 
+
+                // go back to the lessons page when the cart becomes empty
                 closeCartIfEmpty() {
                     if (this.cart.length === 0) this.displayCart = false
                 },
- 
+
+                // Checkout: saves the order (POST) and then the new availability (PUT)
                 async checkout() {
                     if (!this.canCheckout || this.cart.length === 0) return
 
+                    // the order stores only lesson Ids and quantities, not the full lesson details
                     const order = {
                         name: this.name.trim(),
                         phone: this.phone,
@@ -357,10 +409,13 @@
                         })
                         if (!response.ok) throw new Error('Order failed: ' + response.status)
 
-                        // PUT : save the new availability for every lesson in the cart
+                        // PUT: save the new availability for every lesson in the cart
                         for (const item of this.cart) {
                             await this.updateLesson(this.findLesson(item.Id))
                         }
+
+                        // success: confirmation message, then reset the cart and the form
+                        this.orderFailed = false
                         this.orderMessage = 'Thank you ' + this.name.trim() + '! Your order has been submitted!'
                         this.cart = []
                         this.name = ''
@@ -368,13 +423,18 @@
                         this.displayCart = false
                     } catch (error) {
                         console.error(error)
+                        this.orderFailed = true
                         this.orderMessage = 'Sorry, something went wrong. Please try again.'
                     }
                 },
+
+                // GET /search?q=...: the back-end does the search and returns the matching lessons.
+                // Only their Ids are kept, and sortedLessons filters with them, so the cart's
+                // local availability numbers are not overwritten.
                 async search() {
                     const query = this.searchText.trim();
                     if (query === '') {
-                        this.searchIds = null;
+                        this.searchIds = null;   // empty box = show everything
                         return;
                     }
                     try {
@@ -389,6 +449,7 @@
                     }
                 },
 
+                // GET /teachers: loads the teachers for the dropdown
                 async fetchTeachers() {
                     try {
                         const response = await fetch(this.apiUrl + '/teachers');
@@ -398,9 +459,11 @@
                         console.error(error);
                     }
                 },
+
+                // GET /teachers/:id/lessons: keeps the Ids of the chosen teacher's lessons
                 async filterByTeacher() {
                     if (this.selectedTeacher === '') {
-                        this.teacherLessonIds = null;
+                        this.teacherLessonIds = null;   // "All teachers"
                         return;
                     }
                     const teacherId = this.selectedTeacher;
@@ -416,11 +479,10 @@
                     }
                 }
             }
-                    
- 
+
         }).mount("#app")   // must match the id of the element above
     </script>
- 
+
 </body>
- 
+
 </html>
