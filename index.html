@@ -59,7 +59,7 @@
                 <div v-if="loadError" class="alert alert-danger">{{ loadError }}</div>
 
                 <div class="row g-3 mb-4 align-items-end">
-                    <div class="col-6 col-md-3 order-1">
+                    <div class="col-6 col-md-2 order-1">
                         <label class="form-label">Sort by</label>
                         <select class="form-select" v-model="sortBy">
                             <option value="subject">Subject</option>
@@ -69,13 +69,23 @@
                         </select>
                     </div>
                 
-                    <div class="col-12 col-md-6 order-3 order-md-2">
+                    <div class="col-12 col-md-4 order-4 order-md-2">
                         <label class="form-label">Search</label>
                         <input class="form-control" v-model="searchText" @input="search"
                             placeholder="Search by subject, location, price or spaces...">
                     </div>
                 
-                    <div class="col-6 col-md-3 order-2 order-md-3">
+                    <div class="col-12 col-md-3 order-3 order-md-3">
+                        <label class="form-label">Teacher</label>
+                        <select class="form-select" v-model="selectedTeacher" @change="filterByTeacher">
+                            <option value="">All teachers</option>
+                            <option v-for="t in teachers" :key="t._id" :value="t._id">
+                                {{ t.firstName }} {{ t.lastName }}
+                            </option>
+                        </select>
+                    </div>
+                
+                    <div class="col-6 col-md-3 order-2 order-md-4">
                         <label class="form-label">Order</label>
                         <select class="form-select" v-model="isAscending">
                             <option :value="true">Ascending</option>
@@ -85,8 +95,8 @@
                 </div>
 
 
-                <p v-if="searchIds && sortedLessons.length === 0" class="text-muted">
-                    No lessons match your search.
+                <p v-if="(searchIds || teacherLessonIds) && sortedLessons.length === 0" class="text-muted">
+                    No lessons match your search or filter.
                 </p>
 
                 <div class="row g-4">
@@ -198,6 +208,9 @@
                     loadError: '',
                     searchText: '',
                     searchIds: null,
+                    teachers: [],
+                    selectedTeacher: '',
+                    teacherLessonIds: null,
                 }
             },
  
@@ -211,9 +224,13 @@
                sortedLessons() {
                     const key = this.sortBy
                     const dir = this.isAscending ? 1 : -1
-                    const base = this.searchIds
-                        ? this.lessons.filter(l => this.searchIds.includes(l.Id))
-                        : this.lessons
+                    let base = this.lessons
+                    if (this.searchIds) {
+                        base = base.filter(l => this.searchIds.includes(l.Id))
+                    }
+                    if (this.teacherLessonIds) {
+                        base = base.filter(l => this.teacherLessonIds.includes(l.Id))
+                    }
                     return base.slice().sort((a, b) => {
                         if (typeof a[key] === 'string') {
                             return a[key].localeCompare(b[key]) * dir
@@ -234,6 +251,7 @@
 
             created() {
                 this.fetchData();
+                this.fetchTeachers();
             },
             
 
@@ -366,6 +384,33 @@
                         // ignore the answer if the user has typed something else in the meantime
                         if (query !== this.searchText.trim()) return;
                         this.searchIds = results.map(l => l.Id);
+                    } catch (error) {
+                        console.error(error);
+                    }
+                },
+
+                async fetchTeachers() {
+                    try {
+                        const response = await fetch(this.apiUrl + '/teachers');
+                        if (!response.ok) throw new Error('Teachers failed: ' + response.status);
+                        this.teachers = await response.json();
+                    } catch (error) {
+                        console.error(error);
+                    }
+                },
+                async filterByTeacher() {
+                    if (this.selectedTeacher === '') {
+                        this.teacherLessonIds = null;
+                        return;
+                    }
+                    const teacherId = this.selectedTeacher;
+                    try {
+                        const response = await fetch(this.apiUrl + '/teachers/' + teacherId + '/lessons');
+                        if (!response.ok) throw new Error('Teacher lessons failed: ' + response.status);
+                        const lessons = await response.json();
+                        // ignore the answer if another teacher was chosen in the meantime
+                        if (teacherId !== this.selectedTeacher) return;
+                        this.teacherLessonIds = lessons.map(l => l.Id);
                     } catch (error) {
                         console.error(error);
                     }
